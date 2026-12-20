@@ -1,0 +1,173 @@
+{
+  "name": "Error Handler — AI Sales Engine",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "ced29810-4012-45cf-98de-5d17f1b5d346",
+      "name": "Error Trigger"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1c91iyAv9nyzOSPww0ayJoP2WYVUDF66Rq4HMXzrhBn0",
+          "mode": "list",
+          "cachedResultName": "CRM_Leady_2026",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1c91iyAv9nyzOSPww0ayJoP2WYVUDF66Rq4HMXzrhBn0/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1,
+          "mode": "list",
+          "cachedResultName": "Logi_Bledow",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1c91iyAv9nyzOSPww0ayJoP2WYVUDF66Rq4HMXzrhBn0/edit#gid=1"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "czas_bledu": "={{ $now.toFormat('yyyy-MM-dd HH:mm') }}",
+            "nazwa_workflow": "={{ $json.workflow.name }}",
+            "wezel_bledu": "={{ $json.execution.lastNodeExecuted }}",
+            "komunikat_bledu": "={{ $json.execution.error.message }}",
+            "dane_wejsciowe": "={{ JSON.stringify({ id: $json.execution.id, mode: $json.execution.mode, url: $json.execution.url }) }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "czas_bledu",
+              "displayName": "czas_bledu",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "nazwa_workflow",
+              "displayName": "nazwa_workflow",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "wezel_bledu",
+              "displayName": "wezel_bledu",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "komunikat_bledu",
+              "displayName": "komunikat_bledu",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "dane_wejsciowe",
+              "displayName": "dane_wejsciowe",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        224,
+        0
+      ],
+      "id": "10f95443-0964-49b3-87be-760a8a86d761",
+      "name": "Append row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "cldy11n2apRQQbvw",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "draft",
+        "subject": "=[ALERT n8n] Błąd w: {{ $json.nazwa_workflow || 'Nieznany workflow' }} ({{ $json.wezel_bledu || 'brak węzła' }})",
+        "message": "=Wykryto awarię w automatyzacji n8n.  Workflow: {{ $json.nazwa_workflow || 'brak danych' }} Węzeł, w którym wystąpił błąd: {{ $json.wezel_bledu || 'brak danych' }} Czas zdarzenia: {{ $json.czas_bledu || $now.toFormat('yyyy-MM-dd HH:mm') }}  Treść błędu: {{ $json.komunikat_bledu || 'Brak komunikatu błędu' }}  Szczegóły wykonania: {{ $json.dane_wejsciowe || 'brak danych' }}  Sprawdź zakładkę Logi_Bledow w arkuszu CRM_Leady_2026 oraz historię Executions w n8n.",
+        "options": {
+          "sendTo": "testowy_email@test.pl"
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        400,
+        0
+      ],
+      "id": "adc3ba5a-062c-4684-9552-c034f92dae92",
+      "name": "Create a draft",
+      "webhookId": "4f4c2c83-21e3-4c4b-a80a-e00630b2cc61",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "QtEM1j1hxQTOFnHo",
+          "name": "Gmail account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append row in sheet": {
+      "main": [
+        [
+          {
+            "node": "Create a draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "97c39098-1a63-438c-97c4-ca5a5d2deaec",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "32d98508a23afbff6e8ae3bb7ad9ecd9189141c67465051f2efd28b5456cd9af"
+  },
+  "nodeGroups": [],
+  "id": "26fhPMQTXXFaw1ok",
+  "tags": []
+}

@@ -1,0 +1,870 @@
+{
+  "name": "Projekt: AI Sales & Lead Qualification Engine",
+  "nodes": [
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": []
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"openai/gpt-oss-120b\",\n  \"temperature\": 0,\n  \"response_format\": { \"type\": \"json_object\" },\n  \"messages\": [\n    {\n      \"role\": \"system\",\n      \"content\": \"Jesteś starszym konsultantem ds. wdrożeń AI i automatyzacji B2B. Przeanalizuj zapytanie ofertowe oraz opis ze strony WWW firmy. Zwróć WYŁĄCZNIE poprawny obiekt JSON z dokładnie tymi kluczami: lead_score (liczba całkowita 1-100), segment (HOT, WARM lub COLD), branza, kluczowy_problem, szkic_oferty, pytania_na_rozmowe.\"\n    },\n    {\n      \"role\": \"user\",\n      \"content\": {{ JSON.stringify(\"Firma: \" + $('PARSOWANIE DANYCH Z FORMULARZA').item.json['Nazwa firmy'] + \" | Email: \" + $('PARSOWANIE DANYCH Z FORMULARZA').item.json['e-mail służbowy'] + \" | Budżet: \" + $('PARSOWANIE DANYCH Z FORMULARZA').item.json['budżet'] + \" | Potrzeba: \" + $('PARSOWANIE DANYCH Z FORMULARZA').item.json['potrzeba biznesowa'] + \" | Kontekst WWW: \" + (($json.data && !$json.data.includes('Cloudflare') && !$json.data.includes('error 403')) ? $json.data.slice(0, 2500) : 'Brak danych ze strony')) }}\n    }\n  ]\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        672,
+        0
+      ],
+      "id": "69d4d201-0b18-42ff-b1a7-96b5bdcfb685",
+      "name": "GROQ KWALIFIKACJA LEADA",
+      "retryOnFail": true,
+      "waitBetweenTries": 3000,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "icnXcnAzEZzD0r8h",
+          "name": "GROQ API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1734f618-4fdf-4735-8d62-2114caf0440e",
+              "name": "Lead_score",
+              "value": "={{ JSON.parse($json.choices[0].message.content).lead_score }}\n",
+              "type": "number"
+            },
+            {
+              "id": "346d0b65-e81b-4a15-a7f5-3fc7eecd6c35",
+              "name": "Segment",
+              "value": "={{ (JSON.parse($json.choices[0].message.content).segment || 'COLD').trim().toUpperCase() }}",
+              "type": "string"
+            },
+            {
+              "id": "6c18c284-de7a-4763-97ab-33d620bb05ac",
+              "name": "Branża",
+              "value": "={{ JSON.parse($json.choices[0].message.content).branza }}",
+              "type": "string"
+            },
+            {
+              "id": "17d14d54-4e51-4361-9f93-75fee5df8b3d",
+              "name": "Kluczowy_problem ",
+              "value": "={{ JSON.parse($json.choices[0].message.content).kluczowy_problem }}",
+              "type": "string"
+            },
+            {
+              "id": "afb66e7e-a1f0-400c-9511-e6ebbc394962",
+              "name": "Szkic_oferty",
+              "value": "={{ JSON.parse($json.choices[0].message.content).szkic_oferty }}",
+              "type": "string"
+            },
+            {
+              "id": "574d0cd5-638e-40f6-ae8c-70c50cc696ea",
+              "name": "Pytania_na_rozmowe",
+              "value": "={{ Array.isArray(JSON.parse($json.choices[0].message.content).pytania_na_rozmowe) ? JSON.parse($json.choices[0].message.content).pytania_na_rozmowe.join(' | ') : JSON.parse($json.choices[0].message.content).pytania_na_rozmowe }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        880,
+        0
+      ],
+      "id": "cc5b545d-75a8-453e-bb7b-dbb798ed51e6",
+      "name": "PARSOWANIE WYNIKÓW AI"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.segment }}",
+                    "rightValue": "HOT",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "298ff524-5ed7-4378-8c48-d70af4406196"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "HOT"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "2b303d5a-fd75-4590-a571-1164a958fd65",
+                    "leftValue": "={{ $json.segment }}",
+                    "rightValue": "WARM",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "WARM"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "b0db08bf-de57-4d66-ba49-2a3492094045",
+                    "leftValue": "={{ $json.segment }}",
+                    "rightValue": "COLD",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "COLD"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        1328,
+        -32
+      ],
+      "id": "93c56dd4-5761-4768-bb1a-5f9ee3786a5e",
+      "name": "Switch"
+    },
+    {
+      "parameters": {
+        "resource": "draft",
+        "subject": "=Dziękujemy za kontakt — {{ ($json.firma || 'Państwa zgłoszenie').trim() }}",
+        "message": "={{ ($json.imie_nazwisko || '').trim() ? 'Dzień dobry ' + $json.imie_nazwisko.trim() + ',' : 'Dzień dobry,' }}\n\ndziękujemy za przesłanie zgłoszenia i zainteresowanie naszymi wdrożeniami AI.\n\nNa tym etapie koncentrujemy się głównie na bardziej rozbudowanych projektach szytych na miarę, dlatego nie będziemy teraz proponować indywidualnego procesu wdrożenia. Zachowujemy jednak Państwa zgłoszenie w naszej bazie i chętnie wrócimy do rozmowy, jeśli zakres projektu się rozszerzy albo pojawią się nowe potrzeby automatyzacyjne.\n\nW razie pytań w przyszłości zapraszamy do ponownego kontaktu w odpowiedzi na tę wiadomość.\n\nPozdrawiamy,\nZespół Wdrożeń AI",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1744,
+        176
+      ],
+      "id": "96d7eac9-531b-4f12-a5b9-c744559ac278",
+      "name": "Draft Gmail - COLD",
+      "webhookId": "0543b810-4144-4906-b839-daf7c52e3df0",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "QtEM1j1hxQTOFnHo",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "draft",
+        "subject": "=Wstępna propozycja automatyzacji dla {{ $json.firma }}\n",
+        "message": "=Dzień dobry {{ $json.imie_nazwisko }},  dziękujemy za przesłanie zapytania ofertowego dla firmy {{ $json.firma }}. Na podstawie opisu Państwa potrzeb oraz profilu działalności ({{ $json.branza }}) przygotowaliśmy wstępną koncepcję:  {{ $json.szkic_oferty }}  Aby precyzyjnie wycenić zakres i harmonogram, prosimy o krótką odpowiedź na kilka pytań: {{ $json.pytania_na_rozmowe }}  Chętnie omówimy szczegóły na krótkiej rozmowie.  Pozdrawiamy, Zespół Wdrożeń AI",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1744,
+        32
+      ],
+      "id": "b9d9f296-f9c2-4222-b2a3-58d6120b6776",
+      "name": "Draft Gmail - WARM",
+      "webhookId": "13e7b1e0-9c6a-483d-8589-733b250176c5",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "QtEM1j1hxQTOFnHo",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1c91iyAv9nyzOSPww0ayJoP2WYVUDF66Rq4HMXzrhBn0",
+          "mode": "list",
+          "cachedResultName": "CRM_Leady_2026",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1c91iyAv9nyzOSPww0ayJoP2WYVUDF66Rq4HMXzrhBn0/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1,
+          "mode": "list",
+          "cachedResultName": "Logi_Bledow",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1c91iyAv9nyzOSPww0ayJoP2WYVUDF66Rq4HMXzrhBn0/edit#gid=1"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "czas_bledu": "={{ $now.toFormat('yyyy-MM-dd HH:mm') }}",
+            "nazwa_workflow": "Projekt: AI Sales & Lead Qualification Engine",
+            "komunikat_bledu": "=Nieznana wartość segment: {{ $json.segment }}",
+            "wezel_bledu": "Switch (Fallback)",
+            "dane_wejsciowe": "={{ JSON.stringify($json) }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "czas_bledu",
+              "displayName": "czas_bledu",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "nazwa_workflow",
+              "displayName": "nazwa_workflow",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "wezel_bledu",
+              "displayName": "wezel_bledu",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "komunikat_bledu",
+              "displayName": "komunikat_bledu",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "dane_wejsciowe",
+              "displayName": "dane_wejsciowe",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1744,
+        320
+      ],
+      "id": "af1c7c99-1133-436c-9ff5-6a97374de840",
+      "name": "Logi błędów (Fallback)",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "cldy11n2apRQQbvw",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "formTitle": "Zapytanie ofertowe — Wdrożenia AI i Automatyzacji",
+        "formDescription": "Wypełnij krótki formularz, aby otrzymać wstępną analizę procesu oraz propozycję wdrożenia.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Imię i nazwisko",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "E-mail służbowy",
+              "fieldType": "email",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Nazwa firmy",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Strona WWW firmy",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Szacowany budżet",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "• Poniżej 3 000 PLN"
+                  },
+                  {
+                    "option": "• 3 000 - 10 000 PLN"
+                  },
+                  {
+                    "option": "• 10 000 - 25 000 PLN"
+                  },
+                  {
+                    "option": "• Powyżej 25 000 PLN"
+                  }
+                ]
+              },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Opis potrzeby biznesowej",
+              "fieldType": "textarea",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.8,
+      "position": [
+        0,
+        0
+      ],
+      "id": "efbe87be-147f-4a70-a7a7-3c1cb715eecb",
+      "name": "FORMULARZ DLA KLIENTA",
+      "webhookId": "218da24a-5cc5-45b4-a551-612f06fb8094"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "e78760b2-4372-4c48-a255-e4e329d3e40e",
+              "name": "=imie_nazwisko",
+              "value": "={{ $json['Imię i nazwisko'].trim() }}",
+              "type": "string"
+            },
+            {
+              "id": "42036a59-34a0-4fb0-888d-b863c0af0e97",
+              "name": "=e-mail służbowy",
+              "value": "={{ ($json['E-mail służbowy'] || '').trim().toLowerCase() }}",
+              "type": "string"
+            },
+            {
+              "id": "73df1a7c-b918-45d6-9116-2afcaaea8bf3",
+              "name": "=Nazwa firmy",
+              "value": "={{ $json[\"Nazwa firmy\"].trim() }}",
+              "type": "string"
+            },
+            {
+              "id": "75380b4f-31bb-46f6-b789-060dde6a82d9",
+              "name": "=Strona WWW firmy",
+              "value": "={{ ($json['Strona WWW firmy'] || '').split(']')[0].trim() }}",
+              "type": "string"
+            },
+            {
+              "id": "ab42ff3d-4807-44b8-95cd-6f5ad182abe6",
+              "name": "budżet",
+              "value": "={{ ($json['Szacowany budżet'] || '').replace('•', '').trim() }}",
+              "type": "string"
+            },
+            {
+              "id": "930db4d6-941d-400c-90a9-2a743f0d5853",
+              "name": "=potrzeba biznesowa",
+              "value": "={{ $json['Opis potrzeby biznesowej'].trim() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        224,
+        0
+      ],
+      "id": "c47dc5e3-e458-48bc-b299-9a4471c9d270",
+      "name": "PARSOWANIE DANYCH Z FORMULARZA"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1c91iyAv9nyzOSPww0ayJoP2WYVUDF66Rq4HMXzrhBn0",
+          "mode": "list",
+          "cachedResultName": "CRM_Leady_2026",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1c91iyAv9nyzOSPww0ayJoP2WYVUDF66Rq4HMXzrhBn0/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Leady",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1c91iyAv9nyzOSPww0ayJoP2WYVUDF66Rq4HMXzrhBn0/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "data_zgloszenia": "={{ $now.toFormat('yyyy-MM-dd HH:mm') }}",
+            "imie_nazwisko": "={{ $('PARSOWANIE DANYCH Z FORMULARZA').item.json.imie_nazwisko }}",
+            "email": "={{ $('PARSOWANIE DANYCH Z FORMULARZA').item.json[\"e-mail służbowy\"] }}",
+            "firma": "={{ $('PARSOWANIE DANYCH Z FORMULARZA').item.json[\"Nazwa firmy\"] }}",
+            "strona_www": "={{ $('PARSOWANIE DANYCH Z FORMULARZA').item.json[\"Strona WWW firmy\"] }}",
+            "budzet": "={{ $('PARSOWANIE DANYCH Z FORMULARZA').item.json[\"budżet\"] }}",
+            "potrzeba_biznesowa": "={{ $('PARSOWANIE DANYCH Z FORMULARZA').item.json[\"potrzeba biznesowa\"] }}",
+            "lead_score": "={{ $json.Lead_score }}",
+            "segment": "={{ $json.Segment }}",
+            "branza": "={{ $json[\"Branża\"] }}",
+            "kluczowy_problem": "={{ $json[\"Kluczowy_problem \"] }}",
+            "status_crm": "={{ $json.Segment === 'HOT' ? 'Pilny kontakt' : ($json.Segment === 'WARM' ? 'Do dogrzania' : 'Niski priorytet') }}",
+            "szkic_oferty": "={{ $json.Szkic_oferty }}",
+            "pytania_na_rozmowe": "={{ $json.Pytania_na_rozmowe }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "data_zgloszenia",
+              "displayName": "data_zgloszenia",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "imie_nazwisko",
+              "displayName": "imie_nazwisko",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "firma",
+              "displayName": "firma",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "strona_www",
+              "displayName": "strona_www",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "budzet",
+              "displayName": "budzet",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "potrzeba_biznesowa",
+              "displayName": "potrzeba_biznesowa",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "lead_score",
+              "displayName": "lead_score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "segment",
+              "displayName": "segment",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "branza",
+              "displayName": "branza",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "kluczowy_problem",
+              "displayName": "kluczowy_problem",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "status_crm",
+              "displayName": "status_crm",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "szkic_oferty",
+              "displayName": "szkic_oferty",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "pytania_na_rozmowe",
+              "displayName": "pytania_na_rozmowe",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1104,
+        0
+      ],
+      "id": "e22b11ab-3143-44c5-873b-d792090e581b",
+      "name": "AKTUALIZACJA ARKUSZA",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "cldy11n2apRQQbvw",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "=https://r.jina.ai/{{ $json[\"Strona WWW firmy\"] }}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        448,
+        0
+      ],
+      "id": "a89b9c1f-8f72-4330-a479-bdbb815b496e",
+      "name": "SCRAPING WWW",
+      "retryOnFail": true,
+      "waitBetweenTries": 3000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "folderId": "1ExmXXDgngkA2rLTpXJ5xcXIPUVitxUAz",
+        "title": "=Oferta B2B - {{ $json.firma }}"
+      },
+      "type": "n8n-nodes-base.googleDocs",
+      "typeVersion": 2,
+      "position": [
+        1568,
+        -128
+      ],
+      "id": "15550d64-fd57-43b4-8ff9-fc11ec53b49e",
+      "name": "UTWORZENIE OFERTY",
+      "credentials": {
+        "googleDocsOAuth2Api": {
+          "id": "FWmHslZUveZzq2kO",
+          "name": "Google Docs account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentURL": "={{ $json.id }}",
+        "actionsUi": {
+          "actionFields": [
+            {
+              "action": "insert",
+              "text": "=OFERTA B2B — {{ $('Switch').item.json.firma }}\nOsoba kontaktowa: {{ $('Switch').item.json.imie_nazwisko }}\nE-mail: {{ ($('Switch').item.json.email || '').trim() }}\nBudżet: {{ ($('Switch').item.json.budzet || '').trim() }}\nOcena AI: {{ $('Switch').item.json.lead_score }}/100 ({{ $('Switch').item.json.segment }})\nBranża: {{ $('Switch').item.json.branza }}\n\nKluczowy problem:\n{{ $('Switch').item.json.kluczowy_problem }}\n\nProponowane rozwiązanie (szkic oferty):\n{{ $('Switch').item.json.szkic_oferty }}\n\nPytania na rozmowę odkrywającą:\n{{ $('Switch').item.json.pytania_na_rozmowe }}\n"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.googleDocs",
+      "typeVersion": 2,
+      "position": [
+        1744,
+        -128
+      ],
+      "id": "399746a8-7f4c-47de-b296-40b6a0e7e7e6",
+      "name": "AKTUALIZACJA OFERTY",
+      "credentials": {
+        "googleDocsOAuth2Api": {
+          "id": "FWmHslZUveZzq2kO",
+          "name": "Google Docs account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://www.googleapis.com/calendar/v3/calendars/primary/events",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleCalendarOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"summary\": {{ JSON.stringify(\"Pilny kontakt HOT LEAD: \" + ($('Switch').item.json.firma || \"Nieznana firma\")) }},\n  \"description\": {{ JSON.stringify(\"Wynik AI: \" + $('Switch').item.json.lead_score + \"/100\\nOsoba: \" + $('Switch').item.json.imie_nazwisko + \"\\nE-mail: \" + ($('Switch').item.json.email || '').trim() + \"\\nBudżet: \" + ($('Switch').item.json.budzet || '').trim() + \"\\nProblem: \" + $('Switch').item.json.kluczowy_problem + \"\\nSzkic oferty: \" + $('Switch').item.json.szkic_oferty) }},\n  \"start\": {\n    \"dateTime\": \"{{ $now.plus({ days: 1 }).toISO() }}\"\n  },\n  \"end\": {\n    \"dateTime\": \"{{ $now.plus({ days: 1, minutes: 30 }).toISO() }}\"\n  }\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1968,
+        -128
+      ],
+      "id": "77f6fa0f-11e2-4eb6-a25d-cd45587989cb",
+      "name": "REZERWACJA SPOTKANIA W KALENDARZU",
+      "retryOnFail": true,
+      "waitBetweenTries": 3000,
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "HKoAsp5MqrtbMaxP",
+          "name": "Google Calendar account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "GROQ KWALIFIKACJA LEADA": {
+      "main": [
+        [
+          {
+            "node": "PARSOWANIE WYNIKÓW AI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PARSOWANIE WYNIKÓW AI": {
+      "main": [
+        [
+          {
+            "node": "AKTUALIZACJA ARKUSZA",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch": {
+      "main": [
+        [
+          {
+            "node": "UTWORZENIE OFERTY",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Draft Gmail - WARM",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Draft Gmail - COLD",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Logi błędów (Fallback)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FORMULARZ DLA KLIENTA": {
+      "main": [
+        [
+          {
+            "node": "PARSOWANIE DANYCH Z FORMULARZA",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PARSOWANIE DANYCH Z FORMULARZA": {
+      "main": [
+        [
+          {
+            "node": "SCRAPING WWW",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AKTUALIZACJA ARKUSZA": {
+      "main": [
+        [
+          {
+            "node": "Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SCRAPING WWW": {
+      "main": [
+        [
+          {
+            "node": "GROQ KWALIFIKACJA LEADA",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "UTWORZENIE OFERTY": {
+      "main": [
+        [
+          {
+            "node": "AKTUALIZACJA OFERTY",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AKTUALIZACJA OFERTY": {
+      "main": [
+        [
+          {
+            "node": "REZERWACJA SPOTKANIA W KALENDARZU",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "26fhPMQTXXFaw1ok",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "versionId": "0507a7f8-8c11-46b5-9aaa-1ba4c3d12a20",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "32d98508a23afbff6e8ae3bb7ad9ecd9189141c67465051f2efd28b5456cd9af"
+  },
+  "nodeGroups": [],
+  "id": "xAMxhzg7A7dwsEpC",
+  "tags": []
+}
